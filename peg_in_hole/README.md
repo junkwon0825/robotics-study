@@ -28,7 +28,7 @@ Doosan A0912 팔과 Robotiq 2F-85 그리퍼로 원기둥 peg(지름 20 mm)를 �
 
 ## 설치
 ```bash
-git clone https://github.com/junkwon0825/a0912-peg-in-hole-il.git && cd a0912-peg-in-hole-il
+git clone https://github.com/junkwon0825/robotics-study.git && cd robotics-study/peg_in_hole
 python3.12 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.lock.txt        # 전체 버전 고정 목록 (requirements.txt는 직접 의존성만)
 python scripts/00_check_env.py               # 버전, CUDA, 오프스크린 렌더 확인

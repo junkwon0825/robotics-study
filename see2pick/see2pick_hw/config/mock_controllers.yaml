@@ -1,0 +1,33 @@
+# mock_hw 모드 컨트롤러 설정. 컨트롤러 종류·관절은 ROBOTIS hardware_controller_manager.yaml과 같다.
+# update_rate는 launch 인자로 덮어쓴다. JTC 목표 허용 오차(constraints)는 see2pick 시험용으로 넣었다:
+# 지연·시정수가 크면 궤적 끝에 목표에 못 미치므로, "실행 성공"이 의미를 갖게 한다.
+/**:
+  controller_manager:
+    ros__parameters:
+      update_rate: 100  # Hz
+      joint_state_broadcaster:
+        type: joint_state_broadcaster/JointStateBroadcaster
+      arm_controller:
+        type: joint_trajectory_controller/JointTrajectoryController
+      gripper_controller:
+        type: position_controllers/GripperActionController
+
+/**:
+  arm_controller:
+    ros__parameters:
+      joints: [joint1, joint2, joint3, joint4]
+      command_interfaces: [position]
+      state_interfaces: [position, velocity]
+      allow_partial_joints_goal: true
+      constraints:
+        stopped_velocity_tolerance: 0.05
+        goal_time: 0.5
+        joint1: {trajectory: 0.0, goal: 0.02}
+        joint2: {trajectory: 0.0, goal: 0.02}
+        joint3: {trajectory: 0.0, goal: 0.02}
+        joint4: {trajectory: 0.0, goal: 0.02}
+
+/**:
+  gripper_controller:
+    ros__parameters:
+      joint: gripper_left_joint

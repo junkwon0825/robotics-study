@@ -1,0 +1,8 @@
+<library path="mock_omx_system">
+  <class name="see2pick_hw/MockOmxSystem" type="see2pick_hw::MockOmxSystem"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>
+      OpenManipulator-X 자리의 가상 모터: 1차 지연(시정수), 명령 지연(n 주기), 위치 한계 클리핑, 엔코더 양자화.
+    </description>
+  </class>
+</library>

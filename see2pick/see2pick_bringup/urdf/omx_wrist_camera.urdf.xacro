@@ -1,0 +1,63 @@
+<?xml version="1.0"?>
+<!--
+  see2pick 실험 E: OM-X + 손목 카메라.
+  ROBOTIS open_manipulator_x.urdf.xacro를 그대로 include하고(ROBOTIS 파일은 고치지 않는다),
+  그리퍼 받침 링크(link5)에 카메라 링크·조인트와 Gazebo 카메라 센서를 더한다.
+
+  link5 좌표: +x = 손가락 방향(손끝 0.0817, end_effector_link 0.126), y = 두 손가락이 벌어지는 축, z = 손가락 평면에 수직.
+  집기 자세(위에서 아래로)에서 link5 +x는 world -z다.
+  카메라는 link5의 +z 쪽(손가락 평면 밖) 0.045 m, 손가락 뿌리 근처(x 0.045)에 두고,
+  손끝 너머(x 약 0.15) 중심을 보도록 손가락 쪽으로 기울인다(pitch = atan(0.045/0.105) = 0.405 rad).
+  시각·충돌 요소는 넣지 않는다: 위 카메라 이미지와 물리를 바꾸지 않기 위해서다(센서만 있는 링크).
+  질량 1 g(관성은 작은 값): 고정 조인트라 sdformat이 link5에 합친다.
+-->
+<robot name="open_manipulator_x" xmlns:xacro="http://ros.org/wiki/xacro">
+  <xacro:arg name="wrist_x" default="0.07" />
+  <xacro:arg name="wrist_z" default="0.05" />
+  <xacro:arg name="wrist_pitch" default="0.56" />
+  <xacro:arg name="wrist_width" default="320" />
+  <xacro:arg name="wrist_height" default="240" />
+  <xacro:arg name="wrist_hfov" default="1.396" />
+  <xacro:arg name="wrist_rate" default="15.0" />
+
+  <xacro:include filename="$(find open_manipulator_description)/urdf/open_manipulator_x/open_manipulator_x.urdf.xacro" />
+
+  <joint name="wrist_camera_joint" type="fixed">
+    <parent link="link5"/>
+    <child link="wrist_camera_link"/>
+    <origin xyz="$(arg wrist_x) 0 $(arg wrist_z)" rpy="0 $(arg wrist_pitch) 0"/>
+  </joint>
+  <link name="wrist_camera_link">
+    <inertial>
+      <mass value="0.001"/>
+      <origin xyz="0 0 0"/>
+      <inertia ixx="1e-8" ixy="0" ixz="0" iyy="1e-8" iyz="0" izz="1e-8"/>
+    </inertial>
+  </link>
+  <!-- ROS optical 규약(+z 시선, +x 오른쪽, +y 아래). Gazebo 카메라는 +x 시선 -->
+  <joint name="wrist_camera_optical_joint" type="fixed">
+    <parent link="wrist_camera_link"/>
+    <child link="wrist_camera_optical_frame"/>
+    <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+  </joint>
+  <link name="wrist_camera_optical_frame"/>
+
+  <gazebo reference="wrist_camera_link">
+    <sensor name="wrist_camera" type="camera">
+      <gz_frame_id>wrist_camera_optical_frame</gz_frame_id>
+      <camera>
+        <horizontal_fov>$(arg wrist_hfov)</horizontal_fov>
+        <image>
+          <width>$(arg wrist_width)</width>
+          <height>$(arg wrist_height)</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip><near>0.01</near><far>2.0</far></clip>
+      </camera>
+      <always_on>1</always_on>
+      <update_rate>$(arg wrist_rate)</update_rate>
+      <visualize>false</visualize>
+      <topic>camera_wrist/image</topic>
+    </sensor>
+  </gazebo>
+</robot>

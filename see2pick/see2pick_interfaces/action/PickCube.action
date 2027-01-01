@@ -1,0 +1,13 @@
+# 지정한 색의 큐브를 집어 lift_height만큼 들고 hold_s초 유지한다 (see2pick_manipulation/pick_controller).
+# goal
+string color            # red | green | blue (또는 red_cube 같은 클래스 이름)
+---
+# result
+bool success
+string failure_reason   # "" | not_detected | unreachable_ik | plan_failed | empty_grasp | dropped | timeout
+float32 duration_s      # goal 수락 → 결과 (wall time)
+string motion_path      # 단계별 경로 예: "approach:moveit,descend:moveit,lift:moveit" (대체 경로면 fjt)
+string detail_json      # 추정 위치, 단계별 시간, 지연 기록용 값(JSON)
+---
+# feedback
+string phase            # detect | approach | descend | grasp | lift | hold | done(결과 직전)

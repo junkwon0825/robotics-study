@@ -1,0 +1,50 @@
+<?xml version="1.0"?>
+<!--
+  see2pick mock_hw 모드: OpenManipulator-X 기구(ROBOTIS 매크로 그대로) + see2pick_hw/MockOmxSystem 하드웨어.
+  ROBOTIS 파일은 고치지 않는다: open_manipulator_x_arm.urdf.xacro의 매크로만 include하고,
+  ROBOTIS ros2_control xacro(Dynamixel·Gazebo 플러그인) 대신 이 파일의 ros2_control 태그를 쓴다.
+  Gazebo 없이 controller_manager(ros2_control_node)만 띄운다.
+  관절·명령 인터페이스는 ROBOTIS 실제 로봇 설정(open_manipulator_x_position.ros2_control.xacro)과 같다:
+  joint1–4 + gripper_left_joint(위치 명령). 상태는 위치·속도만 둔다(ROBOTIS 쪽의 effort 상태와 gpio는 없음).
+  gripper_right_joint는 URDF mimic이다.
+-->
+<robot name="open_manipulator_x" xmlns:xacro="http://ros.org/wiki/xacro">
+  <xacro:arg name="time_constant" default="0.0" />
+  <xacro:arg name="delay_cycles" default="0" />
+  <xacro:arg name="encoder_resolution" default="0.0" />
+  <xacro:arg name="timing_csv" default="" />
+
+  <xacro:include filename="$(find open_manipulator_description)/urdf/open_manipulator_x/open_manipulator_x_arm.urdf.xacro" />
+
+  <link name="world"/>
+  <joint name="world_fixed" type="fixed">
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <parent link="world"/>
+    <child link="link1"/>
+  </joint>
+  <xacro:open_manipulator_x prefix="" />
+
+  <xacro:macro name="mock_joint" params="name init">
+    <joint name="${name}">
+      <command_interface name="position"/>
+      <state_interface name="position"><param name="initial_value">${init}</param></state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+  </xacro:macro>
+
+  <ros2_control name="MockOmxSystem" type="system">
+    <hardware>
+      <plugin>see2pick_hw/MockOmxSystem</plugin>
+      <param name="time_constant">$(arg time_constant)</param>
+      <param name="delay_cycles">$(arg delay_cycles)</param>
+      <param name="encoder_resolution">$(arg encoder_resolution)</param>
+      <param name="timing_csv">$(arg timing_csv)</param>
+    </hardware>
+    <!-- 시작 자세 = SRDF "home" [0, -1, 0.7, 0.3], 그리퍼 열림 0.019 -->
+    <xacro:mock_joint name="joint1" init="0.0"/>
+    <xacro:mock_joint name="joint2" init="-1.0"/>
+    <xacro:mock_joint name="joint3" init="0.7"/>
+    <xacro:mock_joint name="joint4" init="0.3"/>
+    <xacro:mock_joint name="gripper_left_joint" init="0.019"/>
+  </ros2_control>
+</robot>

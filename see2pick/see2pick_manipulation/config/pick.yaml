@@ -1,0 +1,23 @@
+# pick_controller 파라미터 (demo.launch.py가 읽는다). 값의 근거: docs/stage6_report.md, docs/stage6_prep.md
+pick_controller:
+  ros__parameters:
+    z_pre: 0.065            # 대기 높이 [m]. 손끝이 큐브 윗면보다 14 mm 위 (stage6_prep 5절)
+    grasp_z_offset: 0.011   # 잡기 높이 = 추정 큐브 중심 z(0.015) + 0.011 = 0.026 (블록 1 시험 높이)
+    lift_height: 0.05
+    max_tilt_deg: 20.0      # 대기·들기 높이에서 수직 해가 없으면 손가락을 이만큼까지 바깥으로 기울인다(잡기 높이는 수직)
+    hold_s: 2.0
+    velocity_scaling: 0.3   # MoveIt 속도·가속도 배율 (ROBOTIS 기본 0.1)
+    line_time_s: 2.0        # 수직 하강·상승 시간(velocity_scaling 0.3일 때) [s]
+    gripper_open: 0.010     # 집기 전 열림. 0.019(최대)면 옆 큐브와 충돌 검사 실패(dev seed 4100). 0.010 = 간격 약 62 mm > 30 mm 큐브 대각선 42 mm
+    gripper_close: -0.010
+    gripper_effort: 1.0
+    gripper_settle_s: 1.5
+    empty_q: -0.0093        # gripper_left_joint ≤ 이 값이면 빈 손 (블록 1: 쥠 ≥ −0.0088, 빈 손 −0.0100)
+    dropped_q: -0.0099      # 유지 끝 gripper_left_joint ≤ 이 값(닫힘 끝 −0.010)이면 dropped. 7단계 수정(이전: 유지 중 최솟값 ≤ empty_q)
+    n_frames: 5             # /cube_estimates 최근 N프레임 중앙값
+    detect_timeout_s: 5.0
+    goal_timeout_s: 90.0
+    planning_time_s: 2.0
+    use_moveit: true
+    add_other_cubes: true   # 목표가 아닌 큐브를 인식 위치에 충돌 물체로 넣는다
+    table_top_z: -0.002     # 책상 충돌 상자 윗면 (로봇 베이스 바닥 z=0과 겹치지 않게)
