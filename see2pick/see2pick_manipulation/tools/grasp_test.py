@@ -156,7 +156,15 @@ def main():
     ap.add_argument('--world', default=scene.WORLD_NAME)
     ap.add_argument('--label', default='')
     ap.add_argument('--out', required=True)
+    ap.add_argument('--plan', default='',
+                    help='회차별 CSV(dx_mm, dy_mm, yaw_deg[, tag]): 그리퍼 목표는 GRASP_TEST_XY 그대로, '
+                         '큐브를 (x+dx, y+dy, yaw)에 둔다. 주면 --trials·--yaw 대신 쓴다(E3·E4)')
     a = ap.parse_args()
+    plan = None
+    if a.plan:
+        with open(a.plan) as fh:
+            plan = list(csv.DictReader(fh))
+        a.trials = len(plan)
 
     rclpy.init()
     node = GraspTest(a.world)
@@ -184,7 +192,12 @@ def main():
         node.gripper(a.open, a.effort)
         node.move([q_pre], 3.0)
         time.sleep(0.5)
-        node.set_cube(x, y, s / 2, yaw)
+        dx = dy = 0.0
+        yaw_k, tag = yaw, ''
+        if plan is not None:
+            dx, dy = float(plan[k]['dx_mm']) / 1000, float(plan[k]['dy_mm']) / 1000
+            yaw_k, tag = math.radians(float(plan[k]['yaw_deg'])), plan[k].get('tag', '')
+        node.set_cube(x + dx, y + dy, s / 2, yaw_k)
         time.sleep(a.settle)
         c0 = node.cube()
         node.move(down, 2.0)
@@ -202,7 +215,8 @@ def main():
         drop_in_hold = c1[2] - c2[2]
         lifted = rise >= a.lift - 0.005
         slip = drop_in_hold > 0.002 or (0.005 < rise < a.lift - 0.005)
-        row = {'label': a.label, 'size': s, 'yaw_deg': a.yaw, 'trial': k,
+        row = {'label': a.label, 'size': s, 'yaw_deg': f'{math.degrees(yaw_k):.2f}', 'trial': k,
+               'dx_mm': f'{dx * 1000:.2f}', 'dy_mm': f'{dy * 1000:.2f}', 'tag': tag,
                'z_grasp': a.z_grasp, 'close_cmd': a.close, 'reached_goal': int(res.reached_goal),
                'q_grip_after_close': f'{q_grip:.5f}', 'q_grip_after_hold': f'{q_grip_end:.5f}',
                'closed_full': int(q_grip <= a.empty_q),

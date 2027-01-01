@@ -84,7 +84,9 @@ sudo apt-get install -y \
   python3-opencv \
   python3-matplotlib \
   python3-pytest \
-  python3-venv
+  python3-venv \
+  ros-${ROS_DISTRO_NAME}-depth-image-proc \
+  libeigen3-dev
 
 # --- 4. rosdep 초기화 -------------------------------------------------------
 # rosdep init은 두 번째 실행 시 "이미 존재" 오류를 내므로 파일 유무로 건너뛴다.

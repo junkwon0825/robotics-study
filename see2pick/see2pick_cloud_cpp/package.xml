@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>see2pick_cloud_cpp</name>
+  <version>0.0.0</version>
+  <description>see2pick: C++ point cloud exercises (back-projection, voxel grid, RANSAC plane, Euclidean clustering) - skeleton, bodies to be written by hand</description>
+  <maintainer email="154078433+junkwon0825@users.noreply.github.com">JunKwon</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <!-- 처리 함수(cloud_core)는 Eigen만 쓴다. rclcpp·메시지는 C5 노드 뼈대용. -->
+  <depend>eigen</depend>
+  <depend>rclcpp</depend>
+  <depend>sensor_msgs</depend>
+  <depend>vision_msgs</depend>
+
+  <test_depend>ament_cmake_gtest</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

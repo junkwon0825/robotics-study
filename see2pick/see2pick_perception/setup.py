@@ -27,6 +27,7 @@ setup(
             'localizer = see2pick_perception.localizer:main',
             'sampler = see2pick_perception.sampler:main',
             'lens_sim = see2pick_perception.lens_sim:main',
+            'pointcloud_localizer = see2pick_perception.pointcloud_localizer:main',
         ],
     },
 )

@@ -51,6 +51,8 @@ def _launch_setup(context):
     realistic = arg('camera_model') == 'realistic'
     if arg('camera_model') not in ('ideal', 'realistic'):
         raise RuntimeError(f"camera_model:={arg('camera_model')} (ideal | realistic)")
+    # use_rgbd:=true → 같은 위 카메라 링크에 rgbd_camera 센서 추가(/camera_rgbd/*). 기본 false.
+    rgbd = arg('use_rgbd').lower() == 'true'
     cam_sdf = dict(cam)
     if realistic:
         cam_sdf.update(scene.REALISTIC_SOURCE)
@@ -59,7 +61,10 @@ def _launch_setup(context):
                                      step=float(arg('physics_step')),
                                      cam_topic=('camera_wide/image' if realistic
                                                 else 'camera/image'),
-                                     checkerboard=arg('checkerboard').lower() == 'true'))
+                                     checkerboard=arg('checkerboard').lower() == 'true',
+                                     rgbd=rgbd, depth_noise_std=float(arg('depth_noise_std')),
+                                     pedestals=arg('pedestals').lower() == 'true',
+                                     charuco=arg('charuco').lower() == 'true'))
 
     desc_path = get_package_share_directory('open_manipulator_description')
     gz_resource = SetEnvironmentVariable(
@@ -84,11 +89,25 @@ def _launch_setup(context):
                                   'omx_wrist_camera.urdf.xacro')
     robot_desc = xacro.process_file(
         xacro_file, mappings={'use_sim': 'true'}).toprettyxml(indent='  ')
+    # E3: wrist_mount_error:="dx dy dz droll dpitch dyaw" (m, rad) → Gazebo에 스폰하는 로봇만 손목 카메라
+    # 장착을 명목값에서 어긋나게 둔다. robot_state_publisher(tf, 인식 코드가 쓰는 값)는 명목값 그대로.
+    spawn_desc = robot_desc
+    mount_err = arg('wrist_mount_error').split()
+    if wrist and mount_err:
+        if len(mount_err) != 6:
+            raise RuntimeError('wrist_mount_error는 6개 값: dx dy dz droll dpitch dyaw')
+        e = [float(v) for v in mount_err]
+        nominal = {'wrist_x': 0.07, 'wrist_y': 0.0, 'wrist_z': 0.05,
+                   'wrist_roll': 0.0, 'wrist_pitch': 0.56, 'wrist_yaw': 0.0}
+        mp = {'use_sim': 'true'}
+        for (k, v), d in zip(nominal.items(), e):
+            mp[k] = repr(v + d)
+        spawn_desc = xacro.process_file(xacro_file, mappings=mp).toprettyxml(indent='  ')
     rsp = Node(package='robot_state_publisher', executable='robot_state_publisher',
                output='screen',
                parameters=[{'robot_description': robot_desc, 'use_sim_time': True}])
     spawn = Node(package='ros_gz_sim', executable='create', output='screen',
-                 arguments=['-string', robot_desc, '-name', 'open_manipulator_x',
+                 arguments=['-string', spawn_desc, '-name', 'open_manipulator_x',
                             '-x', '0', '-y', '0', '-z', '0', '-allow_renaming', 'true'])
     jsb = Node(package='controller_manager', executable='spawner',
                arguments=['joint_state_broadcaster', '--controller-manager',
@@ -113,6 +132,12 @@ def _launch_setup(context):
         bridge_topics.append('/camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo')
     if not use_gz_image and not realistic:
         bridge_topics.append('/camera/image@sensor_msgs/msg/Image[gz.msgs.Image')
+    if rgbd:
+        bridge_topics += [
+            '/camera_rgbd/image@sensor_msgs/msg/Image[gz.msgs.Image',
+            '/camera_rgbd/depth_image@sensor_msgs/msg/Image[gz.msgs.Image',
+            '/camera_rgbd/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
+            '/camera_rgbd/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked']
     if wrist:
         bridge_topics += [
             '/camera_wrist/image@sensor_msgs/msg/Image[gz.msgs.Image',
@@ -181,6 +206,11 @@ def _launch_setup(context):
                           parameters=[{'use_sim_time': True, 'autostart': True,
                                        **loc_extra}]))
 
+    # pointcloud_localizer:=true (use_rgbd 필요) → 깊이 기반 위치 추정 → /cube_estimates_pc
+    if rgbd and arg('pointcloud_localizer').lower() == 'true':
+        nodes.append(Node(package='see2pick_perception', executable='pointcloud_localizer',
+                          output='screen', parameters=[{'use_sim_time': True}]))
+
     rviz_cfg = os.path.join(get_package_share_directory('see2pick_bringup'), 'rviz',
                             'see2pick.rviz')
     nodes.append(Node(package='rviz2', executable='rviz2', arguments=['-d', rviz_cfg],
@@ -230,8 +260,20 @@ def generate_launch_description():
                               description='realistic: lens_sim이 낼 캘리브레이션 파일(없으면 공칭값)'),
         DeclareLaunchArgument('rectify', default_value='false',
                               description='true: image_proc rectify → 검출은 /camera/image_rect'),
+        DeclareLaunchArgument('wrist_mount_error', default_value='',
+                              description='"dx dy dz droll dpitch dyaw": Gazebo 손목 카메라만 어긋나게(E3)'),
+        DeclareLaunchArgument('charuco', default_value='false',
+                              description='true: ChArUco 텍스처 보드를 시야 밖에 둔다(E2 hand-eye)'),
         DeclareLaunchArgument('checkerboard', default_value='false',
                               description='true: 캘리브레이션용 체커보드를 시야 밖에 둔다'),
+        DeclareLaunchArgument('use_rgbd', default_value='false',
+                              description='true: 위 카메라에 rgbd_camera 추가(/camera_rgbd/*)'),
+        DeclareLaunchArgument('depth_noise_std', default_value='0.0',
+                              description='use_rgbd: 깊이 가우시안 노이즈 σ [m]'),
+        DeclareLaunchArgument('pedestals', default_value='false',
+                              description='true: 받침 상자(2·4 cm)를 시야 밖에 둔다(3D 비전 실험)'),
+        DeclareLaunchArgument('pointcloud_localizer', default_value='false',
+                              description='true(use_rgbd 필요): 깊이 기반 위치 추정 노드'),
     ]
     args += [DeclareLaunchArgument('lens_' + k, default_value=str(v),
                                    description='camera_model:=realistic일 때 값')

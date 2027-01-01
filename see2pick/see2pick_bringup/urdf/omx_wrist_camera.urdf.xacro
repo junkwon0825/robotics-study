@@ -13,7 +13,10 @@
 -->
 <robot name="open_manipulator_x" xmlns:xacro="http://ros.org/wiki/xacro">
   <xacro:arg name="wrist_x" default="0.07" />
+  <xacro:arg name="wrist_y" default="0" />
   <xacro:arg name="wrist_z" default="0.05" />
+  <xacro:arg name="wrist_roll" default="0" />
+  <xacro:arg name="wrist_yaw" default="0" />
   <xacro:arg name="wrist_pitch" default="0.56" />
   <xacro:arg name="wrist_width" default="320" />
   <xacro:arg name="wrist_height" default="240" />
@@ -25,7 +28,7 @@
   <joint name="wrist_camera_joint" type="fixed">
     <parent link="link5"/>
     <child link="wrist_camera_link"/>
-    <origin xyz="$(arg wrist_x) 0 $(arg wrist_z)" rpy="0 $(arg wrist_pitch) 0"/>
+    <origin xyz="$(arg wrist_x) $(arg wrist_y) $(arg wrist_z)" rpy="$(arg wrist_roll) $(arg wrist_pitch) $(arg wrist_yaw)"/>
   </joint>
   <link name="wrist_camera_link">
     <inertial>

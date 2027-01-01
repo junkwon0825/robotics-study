@@ -84,8 +84,73 @@ REALISTIC_SOURCE = {'cam_width': 800, 'cam_height': 600,
 # 캘리브레이션용 체커보드: 9×7칸(내부 코너 8×6), 한 칸 25 mm, 흰 테두리 1칸.
 CHECKER_COLS, CHECKER_ROWS, CHECKER_SQUARE = 9, 7, 0.025
 CHECKER_PARK = (1.5, 0.0, 0.005, 0.0, 0.0, 0.0)  # 시야 밖 대기 자세 (x y z roll pitch yaw)
+# ChArUco 보드(E2, charuco:=true): 6×4칸, 칸 40 mm, 마커 30 mm, DICT_4X4_50. 텍스처 평면.
+CHARUCO_COLS, CHARUCO_ROWS, CHARUCO_SQUARE, CHARUCO_MARKER = 6, 4, 0.040, 0.030
+CHARUCO_DICT = 'DICT_4X4_50'
+CHARUCO_PX_PER_M = 4000          # 텍스처 해상도(4 px/mm)
+CHARUCO_PARK = (1.5, 0.6, 0.001, 0.0, 0.0, 0.0)
+CHARUCO_PNG = '/tmp/see2pick_charuco.png'
 
 WORLD_NAME = 'see2pick'
+
+# 3D 비전(2026-12-24): 큐브를 올릴 받침 상자. 이름 → 높이 [m]. 윗면 한 변 PEDESTAL_SIDE.
+# 색은 책상과 비슷한 회색(색 검출에 걸리지 않는 채도 0). 큐브 3개를 각각 올릴 수 있게 높이마다 3개.
+PEDESTAL_SIDE = 0.05
+PEDESTALS = {f'pedestal_{h_mm}mm_{i}': h_mm / 1000.0 for h_mm in (20, 40) for i in range(3)}
+PEDESTAL_PARK_X = 1.2  # 시야 밖 대기 위치 x [m]
+
+
+def pedestal_sdf(name, height, k=0, side=PEDESTAL_SIDE):
+    """받침 상자(정적 아님, 무거움). 시야 밖 (PEDESTAL_PARK_X, 0.3 k)에 둔다."""
+    return f"""
+    <model name='{name}'>
+      <pose>{PEDESTAL_PARK_X} {0.3 * k:.3f} {height / 2:.4f} 0 0 0</pose>
+      <link name='link'>
+        <inertial><mass>2.0</mass>
+          <inertia><ixx>0.001</ixx><iyy>0.001</iyy><izz>0.001</izz>
+            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia></inertial>
+        <collision name='collision'>
+          <geometry><box><size>{side} {side} {height}</size></box></geometry>
+        </collision>
+        <visual name='visual'>
+          <geometry><box><size>{side} {side} {height}</size></box></geometry>
+          <material><ambient>0.6 0.6 0.6 1</ambient><diffuse>0.6 0.6 0.6 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular></material>
+        </visual>
+      </link>
+    </model>"""
+
+
+def rgbd_sensor_sdf(c, depth_noise_std=0.0, topic='camera_rgbd'):
+    """
+    rgbd_camera 센서 SDF(위 카메라와 같은 링크·화각·해상도).
+
+    gz-sensors RgbdCameraSensor는 <topic>/image, /depth_image(32FC1, m), /camera_info, /points를 낸다.
+    깊이 노이즈는 <camera><noise>(gaussian, mean 0, stddev σ)로 넣는다.
+    """
+    noise = ''
+    if depth_noise_std > 0:
+        noise = (f"""
+            <noise><type>gaussian</type><mean>0</mean>"""
+                 f"""<stddev>{depth_noise_std}</stddev></noise>""")
+    return f"""
+        <sensor name='rgbd_camera' type='rgbd_camera'>
+          <gz_frame_id>camera_optical_frame</gz_frame_id>
+          <camera>
+            <horizontal_fov>{c['cam_hfov']}</horizontal_fov>
+            <image>
+              <width>{int(c['cam_width'])}</width>
+              <height>{int(c['cam_height'])}</height>
+              <format>R8G8B8</format>
+            </image>
+            <clip><near>0.05</near><far>5.0</far></clip>
+            <depth_camera><clip><near>0.05</near><far>5.0</far></clip></depth_camera>{noise}
+          </camera>
+          <always_on>1</always_on>
+          <update_rate>{c['cam_rate']}</update_rate>
+          <visualize>false</visualize>
+          <topic>{topic}</topic>
+        </sensor>"""
 
 
 def sample_layout(seed, names=CUBE_NAMES, r_min=R_MIN, r_max=R_MAX,
@@ -235,11 +300,66 @@ def checkerboard_sdf(name='checkerboard', cols=CHECKER_COLS, rows=CHECKER_ROWS,
     </model>"""
 
 
+def charuco_board():
+    """cv2 ChArUco 보드 객체(scene 상수). cv2는 이 함수를 부를 때만 import한다."""
+    import cv2
+    d = cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, CHARUCO_DICT))
+    return cv2.aruco.CharucoBoard_create(CHARUCO_COLS, CHARUCO_ROWS, CHARUCO_SQUARE,
+                                         CHARUCO_MARKER, d)
+
+
+def write_charuco_png(path=CHARUCO_PNG):
+    """보드 이미지를 정확히 (칸 수 × 칸 크기) 크기로 그린다(여백 0). 반환 path."""
+    import cv2
+    w = int(round(CHARUCO_COLS * CHARUCO_SQUARE * CHARUCO_PX_PER_M))
+    h = int(round(CHARUCO_ROWS * CHARUCO_SQUARE * CHARUCO_PX_PER_M))
+    img = charuco_board().draw((w, h), marginSize=0, borderBits=1)
+    cv2.imwrite(path, img)
+    return path
+
+
+def charuco_sdf(name='charuco', pose=CHARUCO_PARK, png=CHARUCO_PNG):
+    """
+    텍스처 평면 ChArUco 모델(정적, 충돌 없음). 모델 원점 = 보드 중심, 윗면 z = 0.
+
+    평면 크기는 보드 이미지와 같다(여백 0). 흰 테두리 판(+1 cm)을 0.2 mm 아래에 둔다.
+    """
+    w, h = CHARUCO_COLS * CHARUCO_SQUARE, CHARUCO_ROWS * CHARUCO_SQUARE
+    px, py, pz, rr, rp, ry = pose
+    return f"""
+    <model name='{name}'>
+      <static>true</static>
+      <pose>{px} {py} {pz} {rr} {rp} {ry}</pose>
+      <link name='link'>
+        <visual name='margin'>
+          <pose>0 0 -0.0002 0 0 0</pose>
+          <geometry><plane><normal>0 0 1</normal>
+            <size>{w + 0.02:.4f} {h + 0.02:.4f}</size></plane></geometry>
+          <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse>
+            <specular>0 0 0 1</specular></material>
+        </visual>
+        <visual name='board'>
+          <geometry><plane><normal>0 0 1</normal><size>{w:.4f} {h:.4f}</size></plane></geometry>
+          <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse>
+            <specular>0 0 0 1</specular>
+            <pbr><metal><albedo_map>{png}</albedo_map><roughness>1</roughness>
+              <metalness>0</metalness></metal></pbr></material>
+        </visual>
+      </link>
+    </model>"""
+
+
 def make_world_sdf(layout, cam=None, world_name=WORLD_NAME, size=CUBE_SIZE, mass=CUBE_MASS,
-                   mu=CUBE_MU, step=PHYSICS_STEP, cam_topic='camera/image', checkerboard=False):
+                   mu=CUBE_MU, step=PHYSICS_STEP, cam_topic='camera/image', checkerboard=False,
+                   rgbd=False, depth_noise_std=0.0, pedestals=False, charuco=False):
     """
     큐브 배치(layout)와 카메라 파라미터로 월드 SDF 문자열을 만든다.
 
+    rgbd: True면 같은 카메라 링크에 rgbd_camera 센서를 하나 더 둔다(3D 비전, 기본 False).
+      gz 토픽 camera_rgbd/{image, depth_image, camera_info, points}. 화각·해상도는 위 카메라와 같다.
+      기존 /camera/image 센서는 그대로 두어 기존 파이프라인이 바뀌지 않는다.
+    depth_noise_std: rgbd 깊이 가우시안 노이즈 σ [m] (0이면 노이즈 블록을 넣지 않는다).
+    pedestals: True면 받침 상자(PEDESTALS)를 시야 밖에 둔다(실행기가 set_pose로 옮김).
     cam_topic: 위 카메라 gz 토픽(realistic에서는 'camera_wide/image', lens_sim이 받는다).
     checkerboard: True면 캘리브레이션용 체커보드를 시야 밖(CHECKER_PARK)에 둔다.
     """
@@ -249,6 +369,12 @@ def make_world_sdf(layout, cam=None, world_name=WORLD_NAME, size=CUBE_SIZE, mass
     cubes = ''.join(_cube_sdf(n, p, size, mass, mu) for n, p in layout.items())
     if checkerboard:
         cubes += checkerboard_sdf()
+    if charuco:
+        write_charuco_png()
+        cubes += charuco_sdf()
+    if pedestals:
+        cubes += ''.join(pedestal_sdf(n, h, k) for k, (n, h) in enumerate(PEDESTALS.items()))
+    rgbd_sensor = rgbd_sensor_sdf(c, depth_noise_std) if rgbd else ''
     return f"""<?xml version='1.0'?>
 <sdf version='1.10'>
   <world name='{world_name}'>
@@ -315,7 +441,7 @@ def make_world_sdf(layout, cam=None, world_name=WORLD_NAME, size=CUBE_SIZE, mass
           <update_rate>{c['cam_rate']}</update_rate>
           <visualize>false</visualize>
           <topic>{cam_topic}</topic>
-        </sensor>
+        </sensor>{rgbd_sensor}
       </link>
     </model>
 {cubes}

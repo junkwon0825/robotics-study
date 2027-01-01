@@ -55,3 +55,12 @@ def numpy_to_image(arr, encoding, header=None):
     msg.step = msg.width * c
     msg.data = arr.tobytes()
     return msg
+
+
+def depth_to_numpy(msg):
+    """32FC1 깊이 sensor_msgs/Image → (H, W) float32 [m]. step·엔디안을 고려한다."""
+    if msg.encoding.lower() != '32fc1':
+        raise ValueError(f'깊이 인코딩이 32FC1이 아님: {msg.encoding}')
+    dt = np.dtype('>f4' if msg.is_bigendian else '<f4')
+    buf = np.frombuffer(bytes(msg.data), dtype=np.uint8).reshape(msg.height, msg.step)
+    return buf[:, :msg.width * 4].copy().view(dt).reshape(msg.height, msg.width).astype(np.float32)

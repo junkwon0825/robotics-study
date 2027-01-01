@@ -19,6 +19,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ros-jazzy-ros-gz ros-jazzy-moveit ros-jazzy-vision-msgs ros-jazzy-ros-gz-image \
       ros-jazzy-rosbag2-storage-mcap ros-jazzy-image-proc ros-jazzy-camera-calibration \
+      ros-jazzy-depth-image-proc libeigen3-dev \
       python3-opencv python3-matplotlib python3-pytest python3-venv python3-pip \
       python3-colcon-common-extensions git curl ca-certificates mesa-utils \
     && rm -rf /var/lib/apt/lists/*

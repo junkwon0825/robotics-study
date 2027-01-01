@@ -13,6 +13,7 @@ ROS 2 Jazzy + Gazebo Harmonic + MoveIt 2 시뮬레이션에서 OpenMANIPULATOR-X
 | `see2pick_control` | `move_joints`(FollowJointTrajectory + GripperCommand), `moveit_goal`(MoveGroup), `park_arm`(큐브 배치 영역 위에서 팔을 치움, 이미지에 팔 일부는 보임), `tools/`(그리퍼 간격·IK 도달 확인) |
 | `see2pick_bringup` | seed 배치 월드(큐브 3개 + 위에서 보는 카메라), 한 번에 띄우는 launch, `cube_truth`(실제 자세), RViz 설정 |
 | `see2pick_perception` | `color_detector`, `yolo_detector`, `localizer`(픽셀 → world 평면 교점), `sampler`(seed 재배치 평가·데이터셋), `tools/`(측정·학습·분석) |
+| `see2pick_cloud_cpp` | point cloud 처리 C++ 연습 뼈대(C1~C5, 아직 비어 있음). 과제: `docs/study/cpp_exercises.md` |
 | `see2pick_interfaces` | `PickCube.action` (goal: color / result: success, failure_reason, duration_s, motion_path, detail_json / feedback: phase) |
 | `see2pick_manipulation` | `pick_controller`(PickCube 액션 서버: 인식 위치 → 해석적 IK → MoveIt 계획·충돌 검사·실행 → 그리퍼 판정), `pick`(CLI), `pick_evaluator`(실제 자세로 판정·CSV, 제어에는 관여 안 함), `config/pick.yaml`, `tools/`(잡기 물리 시험, 측정 실행·분석) |
 
